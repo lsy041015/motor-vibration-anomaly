@@ -102,6 +102,56 @@ def order_spectrum(X):
     return np.log(out + 1e-6)
 
 
+# ---------- stage 5: multi-resolution frequency features (professor feedback 11-25: vary the band units) ----------
+BAND_WIDTHS = (5, 10, 20, 40)  # Hz; 40 + 20 + 10 + 5 = 75 bands over 0..~201 Hz
+OCT_EDGES = np.geomspace(10, FS / 2, 14)  # 13 one-third-octave bands, 10 Hz .. Nyquist
+
+
+def _band_sum(P, f, starts):
+    """sum P from each start frequency to the next one; the last band runs to Nyquist."""
+    starts = np.searchsorted(f, starts)
+    return np.add.reduceat(P, starts, axis=1)
+
+
+def multiband(X, resid=False):
+    """log energy share in fixed-width bands of 5/10/20/40 Hz. resid=True removes the k*f0 harmonics first
+    (speed-aware version of the same bands)."""
+    P, f = power_spectrum(X)
+    if resid:
+        P = P * ~harmonic_mask(estimate_f0(X, P, f), f)
+    return np.log(np.hstack([_band_sum(P, f, np.arange(0, 200, w)) for w in BAND_WIDTHS]) + 1e-6)
+
+
+def octave_bands(X):
+    """absolute log power (dB-like, keeps amplitude) in 13 one-third-octave bands."""
+    Z = (X - X.mean(1, keepdims=True)) * np.hanning(X.shape[1])
+    P = np.abs(np.fft.rfft(Z, n=NFFT, axis=1)) ** 2 / X.shape[1]
+    f = np.fft.rfftfreq(NFFT, 1 / FS)
+    return np.log(_band_sum(P, f, OCT_EDGES[:-1]) + 1e-9)
+
+
+def spectral_stats(X):
+    """6 shape statistics of the normalised spectrum: centroid, spread, entropy, flatness, 85% roll-off,
+    and the same centroid on the non-harmonic residual."""
+    P, f = power_spectrum(X)
+    c = (P * f).sum(1)
+    spread = np.sqrt((P * (f - c[:, None]) ** 2).sum(1))
+    ent = -(P * np.log(P + 1e-20)).sum(1)
+    flat = np.exp(np.log(P[:, 1:] + 1e-20).mean(1)) / (P[:, 1:].mean(1) + 1e-20)
+    roll = f[(np.cumsum(P, 1) >= 0.85).argmax(1)]
+    R = P * ~harmonic_mask(estimate_f0(X, P, f), f)
+    rc = (R * f).sum(1) / (R.sum(1) + 1e-20)
+    return np.column_stack([c, spread, ent, np.log(flat + 1e-20), roll, rc])
+
+
+def envelope_bands(X):
+    """log share of the envelope (|Hilbert|) spectrum in 10 Hz bands up to 100 Hz: modulation / impact rates."""
+    from scipy.signal import hilbert
+    E = np.abs(hilbert(X - X.mean(1, keepdims=True), axis=1))
+    P, f = power_spectrum(E)
+    return np.log(_band_sum(P, f, np.arange(0, 101, 10))[:, :-1] + 1e-6)
+
+
 def build(X, kind):
     """Feature matrix for a feature-set name; parts joined with '+', e.g. 'time+band+harm'."""
     parts, cache = [], {}
@@ -124,6 +174,16 @@ def build(X, kind):
             parts.append(speed()[1])
         elif p == 'order':
             parts.append(order_spectrum(X))
+        elif p == 'mband':
+            parts.append(multiband(X))
+        elif p == 'rband':
+            parts.append(multiband(X, resid=True))
+        elif p == 'oct':
+            parts.append(octave_bands(X))
+        elif p == 'spec':
+            parts.append(spectral_stats(X))
+        elif p == 'env':
+            parts.append(envelope_bands(X))
         else:
             raise ValueError(f'unknown feature part {p!r}')
     return np.hstack(parts)
@@ -146,4 +206,8 @@ if __name__ == '__main__':
     i3, i22 = np.argmin(abs(ORDERS - 3)), np.argmin(abs(ORDERS - 2.2))
     assert o[0, i3] > o[0, i22] and o[1, i22] > o[0, i22], 'order axis: harmonic at 3, fault at 2.2'
     assert build(np.stack([clean, faulty]), 'time+band+harm+fault').shape == (2, 9 + 32 + 8 + 4)
+    assert build(np.stack([clean, faulty]), 'mband+rband+oct+spec+env').shape == (2, 75 + 75 + 13 + 6 + 10)
+    mb, rb = multiband(np.stack([faulty])), multiband(np.stack([fast]), resid=True)
+    assert mb[0, 17] > np.log(0.1), '88 Hz tone must fill the 85-90 Hz band (5 Hz width, index 17)'
+    assert rb[0, 21] < np.log(0.01), 'resid: 108 Hz harmonic of 54 Hz removed from the 105-110 Hz band'
     print('ok', np.round(f0, 2))

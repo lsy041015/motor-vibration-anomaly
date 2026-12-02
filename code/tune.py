@@ -13,6 +13,7 @@ Selection: highest cv F1, ties (within 0.002) broken by spd F1. Test F1 is recor
 Usage: python tune.py [overlap% ...]   (default 0)
 """
 import itertools
+import os
 import sys
 import time
 from pathlib import Path
@@ -39,6 +40,9 @@ CONFIGS = {
 }
 FEATS = ['time+band', 'time+band+harm', 'time+band+fault', 'time+band+harm+fault', 'time+harm+fault',
          'time+order', 'time+order+fault']
+if os.environ.get('TUNE_FEATS'):  # stage 5: e.g. TUNE_FEATS="time+harm+fault,time+harm+fault+mband"
+    FEATS = os.environ['TUNE_FEATS'].split(',')
+OUT_CSV = os.environ.get('TUNE_OUT', 'tune4.csv')
 GRID = np.linspace(0.5, 1.0, 251)
 SPEED_EDGES = (30.0, 45.0)
 
@@ -137,10 +141,10 @@ def main():
                     rows.append(dict(overlap=int(ov * 100), features=fk, ensemble='+'.join(combo), t=round(t, 3),
                                      cv_f1=round(cv_f1, 4), spd_f1=round(spd_f1, 4), flt_f1=round(flt_f1, 4), test_f1=round(f1_score(yte, pred), 4),
                                      fp=fp, fn=fn, n1=pm[1], n3=pm[3], a10=pm[110]))
-            pd.DataFrame(rows).to_csv(OUT / 'tune4.csv', index=False)
+            pd.DataFrame(rows).to_csv(OUT / OUT_CSV, index=False)
 
     df = select_order(pd.DataFrame(rows))
-    df.to_csv(OUT / 'tune4.csv', index=False)
+    df.to_csv(OUT / OUT_CSV, index=False)
     print(df.head(20).to_string(index=False))
     print('\nbest per overlap/features:')
     print(df.groupby(['overlap', 'features']).head(1).to_string(index=False))

@@ -1,0 +1,13 @@
+features,ensemble,file_mean,t,cv_f1,spd_f1,flt_f1,test_f1,fp,fn
+time+harm+fault,IsoF300+OCSVM_nu0.01+OCSVM_nu0.05,False,0.972,0.9441,0.8734,0.9135,0.8497,421,770
+time+harm+fault,IsoF300+OCSVM_nu0.01+OCSVM_nu0.05,True,0.974,0.9615,0.8858,0.9316,0.8512,264,876
+time+harm+fault,OCSVM_nu0.01+OCSVM_nu0.05+kNN10,False,0.998,0.9445,0.741,0.9263,0.832,226,1029
+time+harm+fault,OCSVM_nu0.01+OCSVM_nu0.05+kNN10,True,0.996,0.9605,0.7513,0.9386,0.8246,180,1108
+time+harm+fault+spec,OCSVM_nu0.05,False,0.996,0.9516,0.7696,0.9322,0.8248,265,1047
+time+harm+fault+spec,OCSVM_nu0.05,True,0.994,0.965,0.7752,0.9411,0.8389,88,1084
+time+harm+fault+spec,OCSVM_nu0.01+OCSVM_nu0.05,False,0.998,0.9535,0.7646,0.9295,0.819,212,1121
+time+harm+fault+spec,OCSVM_nu0.01+OCSVM_nu0.05,True,0.996,0.9674,0.7724,0.94,0.829,96,1140
+time+harm+fault+rband,IsoF300+OCSVM_nu0.01+OCSVM_nu0.05,False,0.982,0.9323,0.8175,0.9257,0.8239,382,971
+time+harm+fault+rband,IsoF300+OCSVM_nu0.01+OCSVM_nu0.05,True,0.974,0.9447,0.8295,0.9355,0.815,412,1008
+time+harm+fault+spec+env,OCSVM_nu0.05,False,0.996,0.9399,0.7311,0.9124,0.8515,144,963
+time+harm+fault+spec+env,OCSVM_nu0.05,True,0.994,0.9533,0.7436,0.9196,0.8714,60,896
